@@ -121,7 +121,7 @@ let JP=[],EN=[],ENX=[],KANA=[],JTRAP=[],LOADED=false,LOADERR='';
 const clean=t=>t.replace(/\*\*/g,'').replace(/\\([~*_|])/g,'$1').trim();
 function tables(md){const out=[];let cur=null;for(const raw of md.split(/\r?\n/)){const l=raw.trim();if(l.startsWith('|')){const cells=l.replace(/^\||\|$/g,'').split('|').map(clean);if(cells.every(c=>/^:?-{3,}:?$/.test(c)))continue;if(!cur){cur={head:cells,rows:[]};out.push(cur)}else cur.rows.push(cells)}else cur=null}return out}
 function parseJP(md,s){for(const t of tables(md)){const h=t.head.join('|');
-  if(t.head[0]==='행'){for(const r of t.rows)for(const c of r.slice(1)){const m=c.match(/^(\S+)\s+(.+)$/);if(m&&!KANA.some(k=>k.k===m[1]))KANA.push({k:m[1],p:m[2]})}}
+  if(t.head[0]==='행'){for(const r of t.rows)for(const c of r.slice(1)){const m=c.match(/^([\u3040-\u309f]+)\s+(.+)$/);if(m&&!KANA.some(k=>k.k===m[1]))KANA.push({k:m[1],p:m[2]})}}
   else if(h.includes('헷갈린')){for(const r of t.rows)if(r[0]&&r[1]&&r[2])JTRAP.push({k:r[0],p:r[1],t:r[2],h:r[3]||''})}
   else if(h.includes('히라가나')&&h.includes('뜻')){for(const r of t.rows)if(r[0]&&!JP.some(x=>x.k===r[0]))JP.push(r.length>=3?{k:r[0],p:r[1],m:r[r.length-1],s}:{k:r[0],p:'',m:r[1],s})}}}
 function parseEN(md,s){for(const t of tables(md)){const h=t.head;
@@ -171,7 +171,7 @@ function verdictHTML(b){if(!b)return '';if(b.sc===0)return '<div class="verdict 
 const GOJ=[['あ','あいうえお','아 이 우 에 오'],['か','かきくけこ','카 키 쿠 케 코'],['さ','さしすせそ','사 시 스 세 소'],['た','たちつてと','타 치 츠 테 토'],['な','なにぬねの','나 니 누 네 노'],['は','はひふへほ','하 히 후 헤 호'],['ま','まみむめも','마 미 무 메 모'],['や','や_ゆ_よ','야 _ 유 _ 요'],['ら','らりるれろ','라 리 루 레 로'],['わ','わ___を','와 _ _ _ 오'],['ん','ん____','응 _ _ _ _']].map(([h,ks,rs])=>({h,cells:Array.from(ks).map((k,i)=>k==='_'?null:{k,p:rs.split(' ')[i]})}));
 const GLIST=GOJ.flatMap(r=>r.cells.filter(Boolean));
 const imgOf=k=>{const c=GLIST.find(x=>x.k===k);return c?'img/kana/'+encodeURIComponent(k==='を'?'오(2)':c.p)+'.webp':''};
-const learnedKana=()=>{const s=new Set(KANA.map(x=>x.k));return GLIST.filter(c=>s.has(c.k))};
+const learnedKana=()=>KANA;
 
 /* ---------- 메뉴 ---------- */
 const JPM=[
@@ -198,7 +198,7 @@ function home(){
   $('home').classList.remove('hide');$('play').classList.add('hide');$('foot').classList.remove('hide');
   if(!LOADED){$('sub').textContent=LOADERR||'노트 불러오는 중…';$('home').innerHTML='';return}
   const c=counts();
-  $('sub').textContent=S.lang==='jp'?`배운 글자 ${learnedKana().length}자 · 단어 ${JP.length}개`:`표현 ${EN.length}개 · 내 표현 ${c.mine}개`;
+  $('sub').textContent=S.lang==='jp'?`배운 글자 ${KANA.length}자 · 단어 ${JP.length}개`:`표현 ${EN.length}개 · 내 표현 ${c.mine}개`;
   const M=S.lang==='jp'?JPM:ENM;
   $('home').innerHTML=`<div class="menu">${M.map(m=>{const n=c[m.id];return `<button class="mi" data-m="${m.id}"><i>${m.g}</i><div><b>${m.t}</b><span>${m.d}</span></div>${n?`<em>${m.id==='mine'?n+'개':'오늘 '+n+'장'}</em>`:''}</button>`}).join('')}</div>`;
 }
@@ -260,7 +260,7 @@ function drawCard(){
   const g=G;if(g.i>=g.items.length)return done();
   const x=g.items[g.i],isK=g.kind==='k';
   let h=bar('',g.i,g.items.length)+`<div class="card center"><div class="ask">${g.flip?'맞게 읽었나요?':'소리 내서 읽어 보세요'}</div><div class="big jpf" style="font-size:${isK?'84px':'44px'}">${esc(x.k)}</div>`;
-  if(g.flip){h+=`<div class="mid">${esc(x.p)}${x.m&&!isK?` · ${esc(x.m)}`:''}</div>${isK?`<img class="pic" src="${imgOf(x.k)}" alt="">`:''}</div><div class="row c">${tts?'<button class="btn ghost sm" id="csay">다시 듣기</button>':''}<button class="btn ghost sm" id="cwrite">써 보기</button></div>`+rateBtns('곧 다시','내일','며칠 뒤');if(S.auto)say(x.k,'jp')}
+  if(g.flip){h+=`<div class="mid">${esc(x.p)}${x.m&&!isK?` · ${esc(x.m)}`:''}</div>${isK&&imgOf(x.k)?`<img class="pic" src="${imgOf(x.k)}" alt="">`:''}</div><div class="row c">${tts?'<button class="btn ghost sm" id="csay">다시 듣기</button>':''}<button class="btn ghost sm" id="cwrite">써 보기</button></div>`+rateBtns('곧 다시','내일','며칠 뒤');if(S.auto)say(x.k,'jp')}
   else h+=`</div><button class="btn" id="cflip" style="width:100%">뒤집기</button>`;
   open(h)}
 
