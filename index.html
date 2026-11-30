@@ -170,6 +170,10 @@ function verdictHTML(b){if(!b)return '';if(b.sc===0)return '<div class="verdict 
 /* ---------- 50음도 ---------- */
 const GOJ=[['あ','あいうえお','아 이 우 에 오'],['か','かきくけこ','카 키 쿠 케 코'],['さ','さしすせそ','사 시 스 세 소'],['た','たちつてと','타 치 츠 테 토'],['な','なにぬねの','나 니 누 네 노'],['は','はひふへほ','하 히 후 헤 호'],['ま','まみむめも','마 미 무 메 모'],['や','や_ゆ_よ','야 _ 유 _ 요'],['ら','らりるれろ','라 리 루 레 로'],['わ','わ___を','와 _ _ _ 오'],['ん','ん____','응 _ _ _ _']].map(([h,ks,rs])=>({h,cells:Array.from(ks).map((k,i)=>k==='_'?null:{k,p:rs.split(' ')[i]})}));
 const GLIST=GOJ.flatMap(r=>r.cells.filter(Boolean));
+const toKata=h=>Array.from(h).map(ch=>{const c=ch.charCodeAt(0);return c>=0x3041&&c<=0x3096?String.fromCharCode(c+0x60):ch}).join('');
+const KGOJ=GOJ.map(r=>({h:toKata(r.h),cells:r.cells.map(c=>c&&{k:toKata(c.k),p:c.p,hira:c.k})}));
+const KLIST=KGOJ.flatMap(r=>r.cells.filter(Boolean));
+const curList=()=>S.gojKind==='k'?KLIST:GLIST;
 const imgOf=k=>{const c=GLIST.find(x=>x.k===k);return c?'img/kana/'+encodeURIComponent(k==='を'?'오(2)':c.p)+'.webp':''};
 const learnedKana=()=>KANA;
 
@@ -212,26 +216,27 @@ function done(msg){open(bar('끝')+`<div class="card center"><div class="big">${
 
 /* ===== 일본어 ===== */
 function gojScreen(){
-  const L=new Set(KANA.map(x=>x.k));
-  open(bar('50음도')+`<p class="note" style="margin:0">진한 글자는 노트에서 배운 글자예요. 글자를 누르면 그림과 발음이 나와요.</p>
-  <div class="goj">${GOJ.map(r=>`<div class="rh">${r.h}행</div>`+r.cells.map(c=>c?`<button class="gc${L.has(c.k)?'':' new'}" data-k="${c.k}">${c.k}<small>${c.p}</small></button>`:'<span class="gc empty"></span>').join('')).join('')}</div>`);
+  const L=new Set(KANA.map(x=>x.k)),kat=S.gojKind==='k',T=kat?KGOJ:GOJ;
+  open(bar('50음도')+`<div class="chips"><button class="chip${kat?'':' on'}" data-kind="h">히라가나</button><button class="chip${kat?' on':''}" data-kind="k">가타카나</button></div>
+  <p class="note" style="margin:0">${kat?'가타카나는 외래어(커피, 택시 등)를 쓸 때 쓰는 글자예요. 글자를 누르면 같은 소리의 히라가나와 발음이 나와요.':'진한 글자는 노트에서 배운 글자예요. 글자를 누르면 그림과 발음이 나와요.'}</p>
+  <div class="goj">${T.map(r=>`<div class="rh">${r.h}행</div>`+r.cells.map(c=>c?`<button class="gc${kat||L.has(c.k)?'':' new'}" data-k="${c.k}">${c.k}<small>${c.p}</small></button>`:'<span class="gc empty"></span>').join('')).join('')}</div>`);
   G={mode:'goj'}}
 let OVI=0;
-function kanaPop(i){OVI=(i+GLIST.length)%GLIST.length;const c=GLIST[OVI];let ov=$('ov');
-  if(!ov){ov=document.createElement('div');ov.id='ov';ov.className='ov';document.body.appendChild(ov);ov.addEventListener('click',e=>{const t=e.target;if(t===ov||t.closest('#ovx'))return ov.remove();if(t.closest('#ovp'))return kanaPop(OVI-1);if(t.closest('#ovn'))return kanaPop(OVI+1);if(t.closest('#ovs'))return say(GLIST[OVI].k,'jp');if(t.closest('#ovw')){ov.remove();writeScreen([GLIST[OVI].k],{mode:'goj'})}})}
-  ov.innerHTML=`<div class="ovc"><div class="kbig">${c.k}</div><div style="font-size:20px;font-weight:700">${c.p}</div><img class="pic" src="${imgOf(c.k)}" alt="${c.k} 연상 그림"><div class="row c"><button class="btn ghost sm" id="ovp">◀</button>${tts?'<button class="btn sm" id="ovs">발음</button>':''}<button class="btn sm ghost" id="ovw">써 보기</button><button class="btn ghost sm" id="ovn">▶</button></div><div class="row c" style="margin-top:8px"><button class="btn ghost sm" id="ovx">닫기</button></div></div>`;
+function kanaPop(i){const LS=curList();OVI=(i+LS.length)%LS.length;const c=LS[OVI];let ov=$('ov');
+  if(!ov){ov=document.createElement('div');ov.id='ov';ov.className='ov';document.body.appendChild(ov);ov.addEventListener('click',e=>{const t=e.target;if(t===ov||t.closest('#ovx'))return ov.remove();if(t.closest('#ovp'))return kanaPop(OVI-1);if(t.closest('#ovn'))return kanaPop(OVI+1);if(t.closest('#ovs'))return say(curList()[OVI].k,'jp');if(t.closest('#ovw')){ov.remove();writeScreen([curList()[OVI].k],{mode:'goj'})}})}
+  ov.innerHTML=`<div class="ovc"><div class="kbig">${c.k}</div><div style="font-size:20px;font-weight:700">${c.p}</div>${c.hira?`<div class="note" style="font-size:16px">히라가나로는 <b class="jpf" style="font-size:24px;color:var(--ink)">${c.hira}</b></div>`:`<img class="pic" src="${imgOf(c.k)}" alt="${c.k} 연상 그림">`}<div class="row c"><button class="btn ghost sm" id="ovp">◀</button>${tts?'<button class="btn sm" id="ovs">발음</button>':''}<button class="btn sm ghost" id="ovw">써 보기</button><button class="btn ghost sm" id="ovn">▶</button></div><div class="row c" style="margin-top:8px"><button class="btn ghost sm" id="ovx">닫기</button></div></div>`;
   if(S.auto)say(c.k,'jp')}
 
 /* 따라 쓰기 */
-function writeList(){const r=S.kanaRow;if(r==='learned'){const l=learnedKana();return l.length?l.map(c=>c.k):GLIST.map(c=>c.k)}if(r==='all')return GLIST.map(c=>c.k);const row=GOJ.find(x=>x.h===r);return row?row.cells.filter(Boolean).map(c=>c.k):[]}
+function writeList(){const r=S.kanaRow;if(r==='learned'){const l=learnedKana();return l.length?l.map(c=>c.k):GLIST.map(c=>c.k)}if(r==='all')return GLIST.map(c=>c.k);if(r==='kata')return KLIST.map(c=>c.k);const row=GOJ.find(x=>x.h===r);return row?row.cells.filter(Boolean).map(c=>c.k):[]}
 function writeScreen(list,back){
   const fixed=!!list;list=list||writeList();
   G={mode:'write',list,i:0,guide:true,fixed,back};drawWrite()}
 function goBack(b){G=b;if(b.mode==='card')return drawCard();if(b.mode==='goj')return gojScreen();home()}
 function drawWrite(){
-  const g=G,k=g.list[g.i],kc=GLIST.find(c=>c.k===k),info=kc?kc.p:(JP.find(x=>x.k===k)||{}).p||'';
-  const rows=['learned','all',...GOJ.map(r=>r.h)];
-  open(bar('따라 쓰기')+(g.fixed?'':`<div class="chips">${rows.map(r=>`<button class="chip${S.kanaRow===r?' on':''}" data-row="${r}">${r==='learned'?'배운 글자':r==='all'?'전체':r+'행'}</button>`).join('')}</div>`)+
+  const g=G,k=g.list[g.i],kc=GLIST.find(c=>c.k===k)||KLIST.find(c=>c.k===k),info=kc?kc.p:(JP.find(x=>x.k===k)||{}).p||'';
+  const rows=['learned','all',...GOJ.map(r=>r.h),'kata'];
+  open(bar('따라 쓰기')+(g.fixed?'':`<div class="chips">${rows.map(r=>`<button class="chip${S.kanaRow===r?' on':''}" data-row="${r}">${r==='learned'?'배운 글자':r==='all'?'전체':r==='kata'?'가타카나':r+'행'}</button>`).join('')}</div>`)+
   `<div class="card center" style="padding:14px"><div class="ask">${g.guide?'연한 글자를 따라 써 보세요':'가이드 없이 써 보세요 → 「겹쳐 보기」로 확인'}</div><div class="mid jpf">${esc(k)} <span style="font-size:16px;color:var(--mute)">${esc(info)}</span></div></div>
   <div class="pad" id="pad"><canvas id="cg"></canvas><canvas id="ci"></canvas></div>
   <div class="row c" style="margin-top:12px"><button class="btn ghost sm" id="wclr">지우기</button><button class="btn ghost sm" id="wgd">${g.guide?'가이드 숨기기':'겹쳐 보기'}</button>${tts?'<button class="btn ghost sm" id="wsay">발음</button>':''}</div>
@@ -331,7 +336,7 @@ $('play').addEventListener('click',e=>{
   const dl=q('[data-del]');if(dl){S.mine=S.mine.filter(x=>x.e!==dl.dataset.del);save();return mineScreen('지웠어요.')}
   const rb=q('[data-r]');if(rb){const x=G.items[G.i];const id=G.mode==='card'?G.idf(x):G.mode==='speak'?enId(x):G.mode==='fix'?fxId(x):dcId(x);rate(id,+rb.dataset.r);if(rb.dataset.r==='0'&&!x._again){G.items.push({...x,_again:1})}return next()}
   switch(G&&G.mode){
-    case 'goj':{const b=q('.gc[data-k]');if(b)kanaPop(GLIST.findIndex(c=>c.k===b.dataset.k));return}
+    case 'goj':{const kd=q('[data-kind]');if(kd){S.gojKind=kd.dataset.kind;save();return gojScreen()}const b=q('.gc[data-k]');if(b)kanaPop(curList().findIndex(c=>c.k===b.dataset.k));return}
     case 'write':{if(q('#wback'))return goBack(G.back);const r=q('[data-row]');if(r){S.kanaRow=r.dataset.row;save();return writeScreen()}
       if(q('#wclr')){const c=G.ink;c.getContext('2d').clearRect(0,0,c.width,c.height);return}
       if(q('#wgd')){G.guide=!G.guide;if(!G.ink)return drawWrite();const img=G.ink.toDataURL();drawWrite();const im=new Image();im.onload=()=>{const c=G.ink,d=window.devicePixelRatio||1;c.getContext('2d').drawImage(im,0,0,c.width/d,c.height/d)};im.src=img;return}
