@@ -121,9 +121,9 @@ let JP=[],EN=[],ENX=[],KANA=[],JTRAP=[],LOADED=false,LOADERR='';
 const clean=t=>t.replace(/\*\*/g,'').replace(/\\([~*_|])/g,'$1').trim();
 function tables(md){const out=[];let cur=null;for(const raw of md.split(/\r?\n/)){const l=raw.trim();if(l.startsWith('|')){const cells=l.replace(/^\||\|$/g,'').split('|').map(clean);if(cells.every(c=>/^:?-{3,}:?$/.test(c)))continue;if(!cur){cur={head:cells,rows:[]};out.push(cur)}else cur.rows.push(cells)}else cur=null}return out}
 function parseJP(md,s){for(const t of tables(md)){const h=t.head.join('|');
-  if(t.head[0]==='행'){for(const r of t.rows)for(const c of r.slice(1)){const m=c.match(/^([\u3040-\u309f]+)\s+(.+)$/);if(m&&!KANA.some(k=>k.k===m[1]))KANA.push({k:m[1],p:m[2]})}}
+  if(t.head[0]==='행'){for(const r of t.rows)for(const c of r.slice(1)){const m=c.match(/^([\u3040-\u30ff]+)\s+(.+)$/);if(m&&!KANA.some(k=>k.k===m[1]))KANA.push({k:m[1],p:m[2]})}}
   else if(h.includes('헷갈린')){for(const r of t.rows)if(r[0]&&r[1]&&r[2])JTRAP.push({k:r[0],p:r[1],t:r[2],h:r[3]||''})}
-  else if(h.includes('히라가나')&&h.includes('뜻')){for(const r of t.rows)if(r[0]&&!JP.some(x=>x.k===r[0]))JP.push(r.length>=3?{k:r[0],p:r[1],m:r[r.length-1],s}:{k:r[0],p:'',m:r[1],s})}}}
+  else if((h.includes('히라가나')||h.includes('가타카나'))&&h.includes('뜻')){for(const r of t.rows)if(r[0]&&!JP.some(x=>x.k===r[0]))JP.push(r.length>=3?{k:r[0],p:r[1],m:r[r.length-1],s}:{k:r[0],p:'',m:r[1],s})}}}
 function parseEN(md,s){for(const t of tables(md)){const h=t.head;
   if(h[0]&&h[0].includes('자주 한 실수')){for(const r of t.rows){if(!r[1]||(r[2]||'').includes('졸업'))continue;const ctx=(r[0].match(/\(([^)]*)\)\s*$/)||[])[1]||'';const w=r[0].replace(/\s*\([^)]*\)\s*$/,'').split(' / '),ri=r[1].split(' / ');const pairs=w.length===ri.length?w.map((x,i)=>[x,ri[i]]):[[w.join(' / '),r[1]]];for(const [x,y] of pairs)if(x!==y&&!ENX.some(z=>z.r===y))ENX.push({w:x,r:y,m:r[2]||'',k:ctx})}continue}
   const ei=h.findIndex(c=>c.includes('표현')),mi=h.findIndex(c=>c==='뜻'),si=h.findIndex(c=>c==='상황');if(ei<0||mi<0)continue;
@@ -218,8 +218,8 @@ function done(msg){open(bar('끝')+`<div class="card center"><div class="big">${
 function gojScreen(){
   const L=new Set(KANA.map(x=>x.k)),kat=S.gojKind==='k',T=kat?KGOJ:GOJ;
   open(bar('50음도')+`<div class="chips"><button class="chip${kat?'':' on'}" data-kind="h">히라가나</button><button class="chip${kat?' on':''}" data-kind="k">가타카나</button></div>
-  <p class="note" style="margin:0">${kat?'가타카나는 외래어(커피, 택시 등)를 쓸 때 쓰는 글자예요. 글자를 누르면 같은 소리의 히라가나와 발음이 나와요.':'진한 글자는 노트에서 배운 글자예요. 글자를 누르면 그림과 발음이 나와요.'}</p>
-  <div class="goj">${T.map(r=>`<div class="rh">${r.h}행</div>`+r.cells.map(c=>c?`<button class="gc${kat||L.has(c.k)?'':' new'}" data-k="${c.k}">${c.k}<small>${c.p}</small></button>`:'<span class="gc empty"></span>').join('')).join('')}</div>`);
+  <p class="note" style="margin:0">${kat?'가타카나는 외래어를 쓰는 글자예요. 진한 글자는 배운 글자, 누르면 같은 소리의 히라가나와 발음이 나와요.':'진한 글자는 노트에서 배운 글자예요. 글자를 누르면 그림과 발음이 나와요.'}</p>
+  <div class="goj">${T.map(r=>`<div class="rh">${r.h}행</div>`+r.cells.map(c=>c?`<button class="gc${L.has(c.k)?'':' new'}" data-k="${c.k}">${c.k}<small>${c.p}</small></button>`:'<span class="gc empty"></span>').join('')).join('')}</div>`);
   G={mode:'goj'}}
 let OVI=0;
 function kanaPop(i){const LS=curList();OVI=(i+LS.length)%LS.length;const c=LS[OVI];let ov=$('ov');
