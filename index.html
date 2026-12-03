@@ -315,7 +315,7 @@ function mineScreen(msg){
   <input type="text" id="ne" placeholder="영어 표현 (예: Could you keep my bags?)" autocapitalize="off" spellcheck="false" style="margin-bottom:8px"><input type="text" id="nm" placeholder="뜻 (예: 짐 좀 맡아 주실래요?)">
   <div class="row" style="margin-top:8px"><button class="btn" id="nadd">추가</button><span class="note" style="margin:0">${esc(msg||'')}</span></div>
   <h3 style="margin:18px 0 4px">모음 ${L.length}개</h3>${L.length?`<ul class="list">${L.map(x=>{const c=S.srs[enId(x)];return `<li><div><b>${esc(x.e)}</b><small>${esc(x.m)} · ${x.own?'직접 추가':esc(x.s)}${c?` · ${c.b}단계`:''}</small></div>${tts?`<button class="ib" data-sayen="${esc(x.e)}">🔊</button>`:''}${x.own?`<button class="ib" data-del="${esc(x.e)}" aria-label="삭제">🗑</button>`:`<button class="ib on" data-star="${esc(x.e)}" aria-label="별표 해제">★</button>`}</li>`}).join('')}</ul>`:'<p class="note">연습 카드나 「표현 찾아보기」에서 ☆를 누르면 여기 모여요.</p>'}`)}
-function grpOf(s){const m=/^(\d+)회차$/.exec(s);if(!m)return s;const a=Math.floor((+m[1]-1)/10)*10+1;return a+'~'+(a+9)+'회'}
+function grpOf(s){const m=/^(\d+)회차$/.exec(s);if(!m)return s;const n=+m[1],a=Math.floor((n-1)/10)*10+1;const top=Math.max(0,...EN.map(x=>+((/^(\d+)회차$/.exec(x.s)||[])[1]||0)));return top>=a+9?a+'~'+(a+9)+'회':s}
 function browseScreen(ses){
   const sess=[...new Set(EN.map(x=>x.s))],grps=[...new Set(sess.map(grpOf))];
   const last=[...sess].reverse().find(x=>/^\d+회차$/.test(x))||sess[sess.length-1];
