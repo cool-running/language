@@ -189,7 +189,7 @@ const ENM=[
  {id:'mine',g:'★',t:'내 표현',d:'꼭 내 것으로 만들 표현 모음 — 별표 + 직접 추가'},
  {id:'fix',g:'✎',t:'내 실수 고치기',d:'자주 틀린 문장을 직접 고쳐 쓰기'},
  {id:'dict',g:'♪',t:'듣고 쓰기',d:'문장을 듣고 받아 써서 리스닝 확인'},
- {id:'browse',g:'≡',t:'표현 찾아보기',d:'회차별 표현 목록, 듣기, 별표 달기'}];
+ {id:'browse',g:'≡',t:'표현 찾아보기',d:'10회씩 묶은 표현 목록(최신 회차가 위), 듣기, 별표 달기'}];
 const enId=x=>'en|'+x.e,jpId=x=>'jp|'+x.k,kaId=x=>'ka|'+x.k,fxId=x=>'x|'+x.r,dcId=x=>'d|'+x.e;
 const allEN=()=>EN.concat(S.mine.map(x=>({...x,s:'내 표현',own:1})));
 const mineList=()=>allEN().filter(x=>x.own||S.star[x.e]);
@@ -315,12 +315,17 @@ function mineScreen(msg){
   <input type="text" id="ne" placeholder="영어 표현 (예: Could you keep my bags?)" autocapitalize="off" spellcheck="false" style="margin-bottom:8px"><input type="text" id="nm" placeholder="뜻 (예: 짐 좀 맡아 주실래요?)">
   <div class="row" style="margin-top:8px"><button class="btn" id="nadd">추가</button><span class="note" style="margin:0">${esc(msg||'')}</span></div>
   <h3 style="margin:18px 0 4px">모음 ${L.length}개</h3>${L.length?`<ul class="list">${L.map(x=>{const c=S.srs[enId(x)];return `<li><div><b>${esc(x.e)}</b><small>${esc(x.m)} · ${x.own?'직접 추가':esc(x.s)}${c?` · ${c.b}단계`:''}</small></div>${tts?`<button class="ib" data-sayen="${esc(x.e)}">🔊</button>`:''}${x.own?`<button class="ib" data-del="${esc(x.e)}" aria-label="삭제">🗑</button>`:`<button class="ib on" data-star="${esc(x.e)}" aria-label="별표 해제">★</button>`}</li>`}).join('')}</ul>`:'<p class="note">연습 카드나 「표현 찾아보기」에서 ☆를 누르면 여기 모여요.</p>'}`)}
+function grpOf(s){const m=/^(\d+)회차$/.exec(s);if(!m)return s;const a=Math.floor((+m[1]-1)/10)*10+1;return a+'~'+(a+9)+'회'}
 function browseScreen(ses){
-  const sess=[...new Set(EN.map(x=>x.s))];ses=ses||sess[sess.length-1];G={mode:'browse',ses};
-  const L=EN.filter(x=>x.s===ses);
-  open(bar('표현 찾아보기')+`<div class="chips">${sess.map(s=>`<button class="chip${s===ses?' on':''}" data-ses="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-  <div class="row"><button class="btn" id="bgo">이 회차 말하기 연습</button></div>
-  <ul class="list">${L.map(x=>`<li><div><b>${esc(x.e)}</b><small>${x.sit?esc(x.sit)+' · ':''}${esc(x.m)}</small></div>${tts?`<button class="ib" data-sayen="${esc(x.e)}">🔊</button>`:''}<button class="ib${S.star[x.e]?' on':''}" data-star="${esc(x.e)}" aria-label="내 표현">${S.star[x.e]?'★':'☆'}</button></li>`).join('')}</ul>`)}
+  const sess=[...new Set(EN.map(x=>x.s))],grps=[...new Set(sess.map(grpOf))];
+  const last=[...sess].reverse().find(x=>/^\d+회차$/.test(x))||sess[sess.length-1];
+  ses=ses||grpOf(last);G={mode:'browse',ses};
+  const inG=sess.filter(x=>grpOf(x)===ses).reverse();
+  const L=EN.filter(x=>grpOf(x.s)===ses);
+  const li=x=>`<li><div><b>${esc(x.e)}</b><small>${x.sit?esc(x.sit)+' · ':''}${esc(x.m)}</small></div>${tts?`<button class="ib" data-sayen="${esc(x.e)}">🔊</button>`:''}<button class="ib${S.star[x.e]?' on':''}" data-star="${esc(x.e)}" aria-label="내 표현">${S.star[x.e]?'★':'☆'}</button></li>`;
+  open(bar('표현 찾아보기')+`<div class="chips">${grps.map(s=>`<button class="chip${s===ses?' on':''}" data-ses="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <div class="row"><button class="btn" id="bgo">${ses.includes('~')?'이 묶음':'이 회차'} 말하기 연습 (${L.length}개)</button></div>
+  ${inG.map(s=>`${ses.includes('~')?`<h3 style="margin:18px 0 4px">${esc(s)}${s===last?' · 최신':''}</h3>`:''}<ul class="list">${EN.filter(x=>x.s===s).map(li).join('')}</ul>`).join('')}`)}
 
 /* ---------- 이벤트 ---------- */
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;S.lang=b.dataset.l;save();home()});
@@ -355,7 +360,7 @@ $('play').addEventListener('click',e=>{
       return}
     case 'mine':{if(q('#mgo'))return speakScreen(shuf(mineList()).slice(0,15));
       if(q('#nadd')){const e2=$('ne').value.trim(),m2=$('nm').value.trim();if(!e2||!m2)return mineScreen('영어와 뜻을 둘 다 적어 주세요.');if(allEN().some(x=>x.e===e2))return mineScreen('이미 있는 표현이에요.');S.mine.push({e:e2,m:m2});save();return mineScreen('추가했어요. 오늘의 복습에 먼저 나와요.')}return}
-    case 'browse':{const s=q('[data-ses]');if(s)return browseScreen(s.dataset.ses);if(q('#bgo'))return speakScreen(EN.filter(x=>x.s===G.ses));return}
+    case 'browse':{const s=q('[data-ses]');if(s)return browseScreen(s.dataset.ses);if(q('#bgo'))return speakScreen(EN.filter(x=>grpOf(x.s)===G.ses));return}
   }
 });
 document.addEventListener('keydown',e=>{if($('ov')){if(e.key==='ArrowLeft')kanaPop(OVI-1);if(e.key==='ArrowRight')kanaPop(OVI+1);if(e.key==='Escape')$('ov').remove()}});
